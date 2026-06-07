@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070a0f" />
+  <title>Market Cycle</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070a0f;
+      --surface: #0d1018;
+      --surface2: #12161f;
+      --border: #1a1f2e;
+      --text: #e8eaf0;
+      --muted: #4a5068;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; overscroll-behavior: none; }
+
+    body { display: flex; flex-direction: column; }
+
+    /* ── Top bar ── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 52px 18px 12px;
+      background: linear-gradient(180deg, #070a0f 60%, transparent);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .topbar-title { font-family: 'DM Serif Display', serif; font-size: 18px; letter-spacing: -0.3px; }
+    .topbar-title em { font-style: italic; }
+    .topbar-time { font-size: 10px; color: var(--muted); letter-spacing: 0.5px; }
+
+    /* ── Scroll area ── */
+    .scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 40px; }
+
+    /* ── Phase hero ── */
+    .phase-hero {
+      background: var(--surface);
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      padding: 20px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      transition: border-color 0.6s;
+    }
+    .phase-ring-wrap { position: relative; width: 130px; height: 130px; }
+    .phase-ring-wrap svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+    .phase-center {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .phase-emoji { font-size: 32px; line-height: 1; }
+    .phase-sentiment { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 3px; }
+    .phase-name { font-family: 'DM Serif Display', serif; font-size: 26px; font-style: italic; text-align: center; }
+    .phase-sub { font-size: 10px; color: var(--muted); margin-top: -8px; }
+
+    /* Dot track */
+    .dot-track { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; max-width: 200px; }
+    .dot { height: 7px; border-radius: 99px; transition: all 0.4s; }
+
+    /* Analysis */
+    .analysis { font-size: 12px; line-height: 1.7; color: #8890a8; text-align: center; padding: 0 4px; }
+
+    /* ── Controls ── */
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; }
+    .refresh-btn {
+      flex: 1; background: var(--accent); color: #fff;
+      border: none; border-radius: 12px; padding: 13px;
+      font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.2s; letter-spacing: 0.3px;
+    }
+    .refresh-btn:disabled { background: var(--surface2); color: var(--muted); }
+    .refresh-btn .spin { display: inline-block; }
+    .refresh-btn.loading .spin { animation: spin 1s linear infinite; }
+
+    .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0; padding: 7px 13px;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted);
+      font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer;
+      transition: all 0.2s; white-space: nowrap;
+    }
+    .chip.active { background: #1e3a8a; border-color: var(--accent); color: #93c5fd; }
+
+    /* ── Section label ── */
+    .sec-label {
+      font-size: 9px; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 1.8px; margin-bottom: 8px; margin-top: 16px;
+    }
+
+    /* ── History chips ── */
+    .history-row { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .history-row::-webkit-scrollbar { display: none; }
+    .h-chip {
+      flex-shrink: 0; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; text-align: center; min-width: 64px;
+    }
+    .h-dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 auto 4px; }
+    .h-phase { font-size: 9px; color: #8890a8; }
+    .h-date { font-size: 8px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Metric grid ── */
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .m-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 12px;
+      transition: border-color 0.3s;
+    }
+    .m-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 5px; }
+    .m-value { font-size: 16px; font-weight: 500; color: var(--text); letter-spacing: -0.5px; }
+    .m-change { font-size: 11px; margin-top: 2px; }
+    .m-skel { height: 16px; background: var(--surface2); border-radius: 4px; animation: pulse 1.4s infinite; margin-top: 2px; }
+
+    /* ── Error ── */
+    .error { background: #450a0a; border: 1px solid #7f1d1d; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; color: #fca5a5; }
+
+    /* ── Footer ── */
+    .footer { font-size: 9px; color: #1e2235; text-align: center; margin-top: 24px; letter-spacing: 0.5px; line-height: 1.6; }
+
+    /* ── Animations ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+    .fadein { animation: fadeUp 0.4s ease both; }
+  </style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div>
+    <div class="topbar-title">Market <em>Cycle</em></div>
+    <div class="topbar-time" id="lastUpdated">Noch nicht geladen</div>
+  </div>
+  <div id="countdownBadge" style="display:none; font-size:10px; color:#3b82f6;"></div>
+</div>
+
+<!-- Scroll -->
+<div class="scroll">
+
+  <!-- Error -->
+  <div class="error" id="errorBox" style="display:none;"></div>
+
+  <!-- Phase Hero -->
+  <div class="phase-hero fadein" id="phaseHero">
+    <div class="phase-ring-wrap">
+      <svg viewBox="0 0 130 130" width="130" height="130">
+        <circle cx="65" cy="65" r="54" stroke="#1a1f2e" stroke-width="9" fill="none"/>
+        <circle id="ringArc" cx="65" cy="65" r="54" stroke="#3b82f6" stroke-width="9" fill="none"
+          stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="220"/>
+      </svg>
+      <div class="phase-center">
+        <div class="phase-emoji" id="phaseEmoji">🧭</div>
+        <div class="phase-sentiment" id="phaseSentiment" style="color:#3b82f6">—</div>
+      </div>
+    </div>
+    <div class="phase-name" id="phaseName" style="color:#3b82f6">Laden...</div>
+    <div class="phase-sub" id="phaseSub">Zyklusphase wird ermittelt</div>
+    <div class="dot-track" id="dotTrack"></div>
+    <div class="analysis" id="analysisText">Drücke Aktualisieren für eine KI-Analyse.</div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="refresh-btn" id="refreshBtn" onclick="fetchData()">
+      <span class="spin">⟳</span> Aktualisieren
+    </button>
+  </div>
+
+  <!-- Auto-Refresh -->
+  <div class="sec-label">Auto-Refresh</div>
+  <div class="chip-row" id="refreshChips"></div>
+
+  <!-- History -->
+  <div class="sec-label" style="display:flex;justify-content:space-between;align-items:center;">
+    <span>Verlauf (<span id="histCount">0</span> Einträge)</span>
+    <span onclick="clearHistory()" style="color:#ef4444;cursor:pointer;font-size:9px;letter-spacing:1px;">LÖSCHEN</span>
+  </div>
+  <div class="history-row" id="historyRow">
+    <div style="font-size:11px;color:var(--muted);font-style:italic;">Nach 2+ Refreshes erscheint der Verlauf</div>
+  </div>
+
+  <!-- Region filter -->
+  <div class="sec-label">Bereich</div>
+  <div class="chip-row" id="regionChips"></div>
+
+  <!-- Metrics -->
+  <div class="sec-label">Kennzahlen</div>
+  <div class="metric-grid" id="metricGrid"></div>
+
+  <div class="footer">Powered by Claude AI · Kein Anlageberatung<br>Charly's Market Cycle Monitor</div>
+</div>
+
+<script>
+// ── Constants ──────────────────────────────────────────────────────────────
+const CYCLE_PHASES = [
+  "Disbelief","Hope","Optimism","Belief","Thrill","Euphoria","Complacency",
+  "Anxiety","Denial","Panic","Anger","Depression","Capitulation"
+];
+const PHASE_META = {
+  Disbelief:    {color:"#60a5fa",sentiment:"Neutral",  emoji:"😐"},
+  Hope:         {color:"#34d399",sentiment:"Bullish",  emoji:"🌱"},
+  Optimism:     {color:"#86efac",sentiment:"Bullish",  emoji:"😊"},
+  Belief:       {color:"#facc15",sentiment:"Bullish",  emoji:"😎"},
+  Thrill:       {color:"#fb923c",sentiment:"Euphoric", emoji:"🚀"},
+  Euphoria:     {color:"#f87171",sentiment:"Euphoric", emoji:"🤑"},
+  Complacency:  {color:"#e879f9",sentiment:"Warning",  emoji:"😴"},
+  Anxiety:      {color:"#f97316",sentiment:"Bearish",  emoji:"😰"},
+  Denial:       {color:"#ef4444",sentiment:"Bearish",  emoji:"🙈"},
+  Panic:        {color:"#dc2626",sentiment:"Bearish",  emoji:"😱"},
+  Anger:        {color:"#b91c1c",sentiment:"Bearish",  emoji:"😤"},
+  Depression:   {color:"#6b7280",sentiment:"Bearish",  emoji:"😞"},
+  Capitulation: {color:"#4b5563",sentiment:"Neutral",  emoji:"🏳️"},
+};
+const METRICS = [
+  {id:"sp500",   label:"S&P 500",       icon:"📈", region:"US"},
+  {id:"nasdaq",  label:"NASDAQ",         icon:"💻", region:"US"},
+  {id:"dow",     label:"Dow Jones",      icon:"🏛️", region:"US"},
+  {id:"sp500f",  label:"S&P Futures",    icon:"🔮", region:"US"},
+  {id:"nasdaqf", label:"NASDAQ Futures", icon:"🔭", region:"US"},
+  {id:"dax",     label:"DAX",            icon:"🇩🇪", region:"DE"},
+  {id:"nikkei",  label:"Nikkei 225",     icon:"🇯🇵", region:"JP"},
+  {id:"topix",   label:"TOPIX",          icon:"🗾", region:"JP"},
+  {id:"vix",     label:"VIX",            icon:"⚡", region:"US"},
+  {id:"fear_greed",label:"Fear & Greed", icon:"🧠", region:"US"},
+  {id:"btc",     label:"Bitcoin",        icon:"₿",  region:"CRYPTO"},
+  {id:"eth",     label:"Ethereum",       icon:"⟠",  region:"CRYPTO"},
+  {id:"eurusd",  label:"EUR/USD",        icon:"€",  region:"FX"},
+  {id:"usdjpy",  label:"USD/JPY",        icon:"¥",  region:"FX"},
+  {id:"dxy",     label:"DXY",            icon:"💵", region:"FX"},
+  {id:"gold",    label:"Gold",           icon:"🥇", region:"MACRO"},
+  {id:"oil",     label:"Oil (WTI)",      icon:"🛢️", region:"MACRO"},
+  {id:"yield10", label:"10Y Treasury",   icon:"📋", region:"MACRO"},
+];
+const REGIONS = ["ALL","US","DE","JP","FX","MACRO","CRYPTO"];
+const REFRESH_OPTIONS = [{l:"Manuell",v:0},{l:"30 Min",v:30},{l:"1 Std",v:60},{l:"4 Std",v:240}];
+const STORAGE_KEY = "mcm_history_v2";
+
+// ── State ──────────────────────────────────────────────────────────────────
+let currentMetrics = {};
+let currentPhase = "Complacency";
+let autoRefreshMin = 0;
+let countdown = 0;
+let timerInterval = null;
+let activeRegion = "ALL";
+
+// ── Storage ────────────────────────────────────────────────────────────────
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+}
+function saveHistory(h) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(h.slice(-90))); } catch {}
+}
+function clearHistory() {
+  if (!confirm("Verlauf löschen?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  renderHistory();
+}
+
+// ── Init UI ────────────────────────────────────────────────────────────────
+function initUI() {
+  // Dot track
+  const dt = document.getElementById("dotTrack");
+  CYCLE_PHASES.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "dot";
+    d.id = "dot_" + i;
+    d.style.width = "8px";
+    d.style.background = "#1a1f2e";
+    d.title = p;
+    dt.appendChild(d);
+  });
+
+  // Refresh chips
+  const rc = document.getElementById("refreshChips");
+  REFRESH_OPTIONS.forEach(opt => {
+    const c = document.createElement("button");
+    c.className = "chip" + (opt.v === 0 ? " active" : "");
+    c.id = "rchip_" + opt.v;
+    c.textContent = opt.l;
+    c.onclick = () => setAutoRefresh(opt.v);
+    rc.appendChild(c);
+  });
+
+  // Region chips
+  const regc = document.getElementById("regionChips");
+  REGIONS.forEach(r => {
+    const c = document.createElement("button");
+    c.className = "chip" + (r === "ALL" ? " active" : "");
+    c.id = "regchip_" + r;
+    c.textContent = r === "ALL" ? "Alle" : r;
+    c.onclick = () => setRegion(r);
+    regc.appendChild(c);
+  });
+
+  // Metric cards
+  renderMetricGrid();
+  renderHistory();
+}
+
+function setRegion(r) {
+  activeRegion = r;
+  document.querySelectorAll('[id^="regchip_"]').forEach(el => el.classList.remove("active"));
+  document.getElementById("regchip_" + r)?.classList.add("active");
+  renderMetricGrid();
+}
+
+function renderMetricGrid() {
+  const visible = activeRegion === "ALL" ? METRICS : METRICS.filter(m => m.region === activeRegion);
+  const grid = document.getElementById("metricGrid");
+  grid.innerHTML = "";
+  visible.forEach(m => {
+    const d = currentMetrics[m.id];
+    const val = d?.value || null;
+    const chg = d?.change || null;
+    const isPos = chg && !chg.startsWith("-");
+    const isNeg = chg && chg.startsWith("-");
+    const chgColor = isPos ? "#22c55e" : isNeg ? "#f87171" : "#8890a8";
+    const borderColor = isPos ? "#22c55e22" : isNeg ? "#f8717122" : "var(--border)";
+
+    const card = document.createElement("div");
+    card.className = "m-card fadein";
+    card.style.borderColor = borderColor;
+    card.innerHTML = `
+      <div class="m-label">${m.icon} ${m.label}</div>
+      ${val
+        ? `<div class="m-value">${val}</div>${chg ? `<div class="m-change" style="color:${chgColor}">${chg}</div>` : ""}`
+        : `<div class="m-skel"></div>`}
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderHistory() {
+  const history = loadHistory();
+  document.getElementById("histCount").textContent = history.length;
+  const row = document.getElementById("historyRow");
+  if (history.length < 2) {
+    row.innerHTML = `<div style="font-size:11px;color:var(--muted);font-style:italic;padding:4px 0">Nach 2+ Refreshes erscheint der Verlauf</div>`;
+    return;
+  }
+  row.innerHTML = "";
+  history.slice(-14).forEach(h => {
+    const meta = PHASE_META[h.phase] || PHASE_META.Complacency;
+    const d = new Date(h.ts);
+    const dateStr = d.toLocaleDateString("de-DE", {day:"2-digit",month:"2-digit"});
+    const chip = document.createElement("div");
+    chip.className = "h-chip";
+    chip.innerHTML = `
+      <div class="h-dot" style="background:${meta.color}"></div>
+      <div class="h-phase">${h.phase}</div>
+      <div class="h-date">${dateStr}</div>
+    `;
+    row.appendChild(chip);
+  });
+}
+
+function updatePhaseUI(phase) {
+  const meta = PHASE_META[phase] || PHASE_META.Complacency;
+  const idx = CYCLE_PHASES.indexOf(phase);
+  const total = CYCLE_PHASES.length;
+  const circ = 2 * Math.PI * 54;
+  const pct = idx / (total - 1);
+  const offset = circ * (1 - pct);
+
+  document.getElementById("ringArc").setAttribute("stroke", meta.color);
+  document.getElementById("ringArc").setAttribute("stroke-dashoffset", offset);
+  document.getElementById("phaseEmoji").textContent = meta.emoji;
+  document.getElementById("phaseSentiment").textContent = meta.sentiment;
+  document.getElementById("phaseSentiment").style.color = meta.color;
+  document.getElementById("phaseName").textContent = phase;
+  document.getElementById("phaseName").style.color = meta.color;
+  document.getElementById("phaseSub").textContent = `Phase ${idx + 1} von ${total}`;
+  document.getElementById("phaseHero").style.borderColor = meta.color + "44";
+
+  // Dots
+  CYCLE_PHASES.forEach((p, i) => {
+    const dot = document.getElementById("dot_" + i);
+    if (!dot) return;
+    if (i === idx) {
+      dot.style.width = "14px";
+      dot.style.background = PHASE_META[p].color;
+      dot.style.boxShadow = `0 0 8px ${PHASE_META[p].color}`;
+    } else if (i < idx) {
+      dot.style.width = "8px";
+      dot.style.background = PHASE_META[p].color + "44";
+      dot.style.boxShadow = "none";
+    } else {
+      dot.style.width = "8px";
+      dot.style.background = "#1a1f2e";
+      dot.style.boxShadow = "none";
+    }
+  });
+}
+
+// ── Auto-refresh ───────────────────────────────────────────────────────────
+function setAutoRefresh(min) {
+  autoRefreshMin = min;
+  clearInterval(timerInterval);
+  document.querySelectorAll('[id^="rchip_"]').forEach(el => el.classList.remove("active"));
+  document.getElementById("rchip_" + min)?.classList.add("active");
+  const badge = document.getElementById("countdownBadge");
+  if (min === 0) { badge.style.display = "none"; countdown = 0; return; }
+  countdown = min * 60;
+  badge.style.display = "block";
+  updateCountdownBadge();
+  timerInterval = setInterval(() => {
+    countdown--;
+    if (countdown <= 0) { fetchData(); countdown = autoRefreshMin * 60; }
+    updateCountdownBadge();
+  }, 1000);
+}
+
+function updateCountdownBadge() {
+  const m = Math.floor(countdown / 60), s = countdown % 60;
+  document.getElementById("countdownBadge").textContent = `⏱ ${m}:${s.toString().padStart(2,"0")}`;
+}
+
+// ── Fetch ──────────────────────────────────────────────────────────────────
+async function fetchData() {
+  const btn = document.getElementById("refreshBtn");
+  btn.disabled = true;
+  btn.classList.add("loading");
+  btn.innerHTML = `<span class="spin">⟳</span> Lädt...`;
+  document.getElementById("errorBox").style.display = "none";
+
+  // Skeleton metrics
+  currentMetrics = {};
+  renderMetricGrid();
+
+  const today = new Date().toLocaleDateString("de-DE", {day:"2-digit",month:"2-digit",year:"numeric"});
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1200,
+        tools: [{type:"web_search_20250305", name:"web_search"}],
+        system: `You are a financial data assistant. Today is ${today}.
+Search the web for CURRENT market data. Respond ONLY in this exact format, nothing else:
+
+SP500: [price] ([change%])
+NASDAQ: [price] ([change%])
+DOW: [price] ([change%])
+SP500F: [price] ([change%])
+NASDAQF: [price] ([change%])
+DAX: [price] ([change%])
+NIKKEI: [price] ([change%])
+TOPIX: [price] ([change%])
+VIX: [value] ([change])
+FEAR_GREED: [0-100] ([label])
+BTC: [price] ([change%])
+ETH: [price] ([change%])
+EURUSD: [value] ([change%])
+USDJPY: [value] ([change%])
+DXY: [value] ([change])
+GOLD: [price] ([change%])
+OIL: [price] ([change%])
+YIELD10: [value%] ([change bp])
+CYCLE_PHASE: [one of: Disbelief/Hope/Optimism/Belief/Thrill/Euphoria/Complacency/Anxiety/Denial/Panic/Anger/Depression/Capitulation]
+ANALYSIS: [3 sentences in German about current market psychology]`,
+        messages: [{role:"user", content:`Get current market data for ${today}.`}]
+      })
+    });
+
+    const result = await res.json();
+    const allText = (result.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
+
+    const parsed = {};
+    for (const line of allText.split("\n")) {
+      const m = line.trim().match(/^([A-Z0-9_]+):\s*(.+)$/);
+      if (m) parsed[m[1].toLowerCase()] = m[2].trim();
+    }
+
+    // Extract value + change
+    function extr(str) {
+      if (!str) return {value:null, change:null};
+      const m = str.match(/^([^\(]+)\s*(\([^\)]+\))?/);
+      return {value: m?.[1]?.trim() || null, change: m?.[2]?.replace(/[()]/g,"").trim() || null};
+    }
+
+    METRICS.forEach(met => { currentMetrics[met.id] = extr(parsed[met.id]); });
+
+    const foundPhase = CYCLE_PHASES.find(p => p.toLowerCase() === (parsed.cycle_phase||"").toLowerCase());
+    currentPhase = foundPhase || "Complacency";
+    updatePhaseUI(currentPhase);
+
+    if (parsed.analysis) document.getElementById("analysisText").textContent = parsed.analysis;
+
+    // Timestamp
+    const now = new Date();
+    document.getElementById("lastUpdated").textContent =
+      "Aktualisiert: " + now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}) +
+      " · " + now.toLocaleDateString("de-DE");
+
+    // Save history
+    const hist = loadHistory();
+    hist.push({ts: now.toISOString(), phase: currentPhase, metrics: currentMetrics});
+    saveHistory(hist);
+    renderHistory();
+
+  } catch(e) {
+    const eb = document.getElementById("errorBox");
+    eb.style.display = "block";
+    eb.textContent = "Fehler: " + e.message;
+  }
+
+  renderMetricGrid();
+  btn.disabled = false;
+  btn.classList.remove("loading");
+  btn.innerHTML = `<span class="spin">⟳</span> Aktualisieren`;
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+initUI();
+fetchData();
+</script>
+</body>
+</html>
